@@ -1,0 +1,13 @@
+filters:
+  and:
+    - file.inFolder("Library")
+    - file.ext == "md"
+views:
+  - type: cards
+    name: All Library
+  - type: cards
+    name: Active & Done
+    filters:
+      or:
+        - status == "Done"
+        - status == "Active"

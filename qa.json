@@ -1,0 +1,51 @@
+[
+	{
+		"feature": "gallery-grid-view",
+		"caption": "Bases Card Gallery showing local YAML and embedded cover images, clean excerpts, and property badge pills in Grid layout.",
+		"note": "Library/Design Systems.md",
+		"eval": "(() => { const p = app.plugins.plugins['bases-card-gallery']; p?.pro?.signOut(); p?.openGalleryView({ source: 'vault', search: '', layout: 'grid', sortField: 'title', sortDirection: 'asc' }); })()",
+		"wait": 1000
+	},
+	{
+		"feature": "gallery-pro-masonry",
+		"caption": "Pro mode showing Masonry layout with 4:3 aspect ratio, compact column density, and color-coded status pills.",
+		"note": "Library/Design Systems.md",
+		"eval": "(() => { const p = app.plugins.plugins['bases-card-gallery']; if (p?.pro) { p.pro.opts.http = async () => ({ status: 200, json: { data: { viewer: { login: 'demo' }, user: { sponsorshipForViewerAsSponsor: { isActive: true, isOneTimePayment: false, tier: { name: '$5 a month', monthlyPriceInCents: 500 } } } } } }); app.secretStorage.setSecret('bases-card-gallery-github-token', 'gho_' + '0'.repeat(36)); p.pro.refreshNow().then(() => { p.openGalleryView({ source: 'vault', search: '', layout: 'masonry', aspectRatio: '4:3', density: 'compact' }); }); } })()",
+		"wait": 1200
+	},
+	{
+		"feature": "settings-pro",
+		"caption": "Settings tab with gallery display defaults, Pro layout and pill color rules, and the Pro catalog value card.",
+		"note": "Library/Design Systems.md",
+		"eval": "(() => { const p = app.plugins.plugins['bases-card-gallery']; p?.pro?.signOut(); app.setting.open(); app.setting.openTabById('bases-card-gallery'); })()",
+		"wait": 800,
+		"after": "app.setting.close()"
+	},
+	{
+		"feature": "what-pro",
+		"caption": "Interactive What Pro adds modal with in-memory demos for Masonry/Cover-Wall layouts, atomic Set Cover with Undo, pill rules, and offline HTML export.",
+		"note": "Library/Design Systems.md",
+		"commands": ["bases-card-gallery:what-pro-adds"],
+		"wait": 800,
+		"after": "document.querySelectorAll('.modal-close-button').forEach((b) => b.click())"
+	},
+	{
+		"feature": "bases-card-gallery",
+		"caption": "Browsing notes in Bases Card Gallery, filtering by search text, and sorting cards.",
+		"frames": [
+			{
+				"note": "Library/Design Systems.md",
+				"eval": "(() => { const p = app.plugins.plugins['bases-card-gallery']; p?.pro?.signOut(); p?.openGalleryView({ source: 'vault', search: '', layout: 'grid', sortField: 'title', sortDirection: 'asc' }); })()",
+				"hold": 1200
+			},
+			{
+				"eval": "(() => { const p = app.plugins.plugins['bases-card-gallery']; p?.getFirstGalleryView()?.setViewOptions({ search: 'alpine' }); })()",
+				"hold": 1200
+			},
+			{
+				"eval": "(() => { const p = app.plugins.plugins['bases-card-gallery']; p?.getFirstGalleryView()?.setViewOptions({ search: '', sortField: 'title', sortDirection: 'desc' }); })()",
+				"hold": 1200
+			}
+		]
+	}
+]
