@@ -63,6 +63,17 @@ describe('cover image extraction', () => {
 		expect(extractFirstEmbeddedImage(md)).toBe('Media/My Poster.jpg');
 	});
 
+	it('decodes percent-encoded filenames, parenthesized markdown paths, and array cover values', () => {
+		expect(normalizeCoverTarget('Media/My%20Photo%20%281%29.png')).toBe('Media/My Photo (1).png');
+		expect(normalizeCoverTarget('![shot](Assets/photo(2).jpg)')).toBe('Assets/photo(2).jpg');
+		expect(normalizeCoverTarget('![shot](<Assets/photo (3).webp> "Cap")')).toBe(
+			'Assets/photo (3).webp',
+		);
+		expect(normalizeCoverTarget(['https://example.com/skip.png', '[[Assets/second.png]]'])).toBe(
+			'Assets/second.png',
+		);
+	});
+
 	it('resolves vault image paths directly, relatively, and by shortest basename', () => {
 		const images = ['Assets/hero.png', 'Library/Covers/dune.jpg', 'Shared/icon.webp'];
 		expect(resolveVaultImagePath('Assets/hero.png', 'Library/Note.md', images)).toBe(

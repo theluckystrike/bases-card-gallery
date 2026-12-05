@@ -207,6 +207,13 @@ export function isLocalImagePath(raw: string): boolean {
  * or quoted string into a raw local target path. Returns null for external URLs or non-images.
  */
 export function normalizeCoverTarget(raw: unknown): string | null {
+	if (Array.isArray(raw)) {
+		for (const item of raw as unknown[]) {
+			const resolved = normalizeCoverTarget(item);
+			if (resolved) return resolved;
+		}
+		return null;
+	}
 	if (typeof raw !== 'string') return null;
 	let s = raw.trim();
 	if (!s) return null;
@@ -224,8 +231,8 @@ export function normalizeCoverTarget(raw: unknown): string | null {
 		return isLocalImagePath(target) ? target : null;
 	}
 
-	// Markdown image or link: ![alt](path "title") or [alt](path)
-	const mdMatch = /^!?\[[^\]]*\]\(([^)]+)\)$/.exec(s);
+	// Markdown image or link: ![alt](path "title") or ![alt](<path (1).png>) or [alt](path)
+	const mdMatch = /^!?\[[^\]]*\]\((.+)\)$/.exec(s);
 	if (mdMatch) {
 		const inner = (mdMatch[1] ?? '').trim();
 		const angleMatch = /^<([^>]+)>/.exec(inner);
@@ -240,9 +247,16 @@ export function normalizeCoverTarget(raw: unknown): string | null {
 
 function safeDecodeUri(value: string): string {
 	try {
-		return decodeURI(value);
+		return value
+			.split('/')
+			.map((segment) => decodeURIComponent(segment))
+			.join('/');
 	} catch {
-		return value;
+		try {
+			return decodeURI(value);
+		} catch {
+			return value;
+		}
 	}
 }
 
