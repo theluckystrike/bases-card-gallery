@@ -193,9 +193,32 @@ export class BasesCardGalleryView extends ItemView {
 		container.empty();
 		container.addClass('bcg-view');
 
-		this.toolbarEl = container.createDiv({ cls: 'bcg-toolbar' });
-		this.statusEl = container.createDiv({ cls: 'bcg-status-bar' });
-		this.gridEl = container.createDiv({ cls: 'bcg-grid-host' });
+		this.toolbarEl = container.createDiv({
+			cls: 'bcg-toolbar',
+			attr: { role: 'toolbar', 'aria-label': 'Gallery controls' },
+		});
+		this.statusEl = container.createDiv({
+			cls: 'bcg-status-bar',
+			attr: { role: 'status', 'aria-live': 'polite', 'aria-atomic': 'true' },
+		});
+		this.gridEl = container.createDiv({
+			cls: 'bcg-grid-host',
+			attr: { role: 'region', 'aria-label': 'Gallery cards' },
+		});
+
+		this.registerDomEvent(container, 'keydown', (evt: KeyboardEvent) => {
+			if (evt.key !== '/' || evt.metaKey || evt.ctrlKey || evt.altKey) return;
+			const target = evt.target as HTMLElement | null;
+			const tag = target?.tagName?.toLowerCase();
+			if (tag === 'input' || tag === 'textarea' || tag === 'select' || target?.isContentEditable) {
+				return;
+			}
+			if (this.searchInput) {
+				evt.preventDefault();
+				this.searchInput.focus();
+				this.searchInput.select();
+			}
+		});
 
 		this.mountToolbar();
 
@@ -234,6 +257,10 @@ export class BasesCardGalleryView extends ItemView {
 		this.densitySelect = null;
 		this.exportBtn = null;
 		this.proCtaLink = null;
+		this.cachedSourceCards = [];
+		this.lastRenderedCards = [];
+		this.baseViews = [];
+		this.contentEl.removeClass('bcg-view');
 		this.contentEl.empty();
 		await Promise.resolve();
 	}
@@ -331,14 +358,19 @@ export class BasesCardGalleryView extends ItemView {
 			const basePath = this.state.source.slice('base:'.length);
 			const baseFile = this.app.vault.getAbstractFileByPath(basePath);
 			if (baseFile instanceof TFile) {
-				const yaml = await this.app.vault.cachedRead(baseFile);
-				parsedBase = parseBaseYaml(yaml);
-				this.baseViews = parsedBase.views;
-				if (
-					this.baseViews.length > 0 &&
-					!this.baseViews.some((v) => v.name === this.state.baseViewName)
-				) {
-					this.state.baseViewName = this.baseViews[0]!.name;
+				try {
+					const yaml = await this.app.vault.cachedRead(baseFile);
+					parsedBase = parseBaseYaml(yaml);
+					this.baseViews = parsedBase.views;
+					if (
+						this.baseViews.length > 0 &&
+						!this.baseViews.some((v) => v.name === this.state.baseViewName)
+					) {
+						this.state.baseViewName = this.baseViews[0]!.name;
+					}
+				} catch {
+					parsedBase = null;
+					this.baseViews = [];
 				}
 			}
 		}
@@ -429,6 +461,15 @@ export class BasesCardGalleryView extends ItemView {
 			this.state.search = this.searchInput.value;
 			void this.renderAll(false);
 		});
+		this.searchInput.addEventListener('keydown', (evt) => {
+			if (evt.key === 'Escape' && this.searchInput && this.searchInput.value) {
+				evt.preventDefault();
+				evt.stopPropagation();
+				this.searchInput.value = '';
+				this.state.search = '';
+				void this.renderAll(false);
+			}
+		});
 
 		this.sortSelect = rowPrimary.createEl('select', {
 			cls: 'bcg-select bcg-sort-select',
@@ -461,7 +502,10 @@ export class BasesCardGalleryView extends ItemView {
 
 		const rowSecondary = this.toolbarEl.createDiv({ cls: 'bcg-toolbar-row' });
 
-		const layoutGroup = rowSecondary.createDiv({ cls: 'bcg-layout-group' });
+		const layoutGroup = rowSecondary.createDiv({
+			cls: 'bcg-layout-group',
+			attr: { role: 'group', 'aria-label': 'Gallery layout' },
+		});
 		this.layoutButtons.clear();
 		const layoutIds: { id: GalleryLayout; pro: boolean }[] = [
 			{ id: 'grid', pro: false },
@@ -591,7 +635,13 @@ export class BasesCardGalleryView extends ItemView {
 		}
 
 		if (this.dirBtn) {
-			this.dirBtn.setText(this.state.sortDirection === 'asc' ? 'Asc' : 'Desc');
+			const isAsc = this.state.sortDirection === 'asc';
+			this.dirBtn.setText(isAsc ? 'Asc' : 'Desc');
+			this.dirBtn.setAttribute('aria-pressed', isAsc ? 'false' : 'true');
+			this.dirBtn.setAttribute(
+				'aria-label',
+				isAsc ? 'Sort ascending, activate to reverse' : 'Sort descending, activate to reverse',
+			);
 		}
 
 		const layoutLabels: Record<GalleryLayout, string> = {
@@ -600,8 +650,10 @@ export class BasesCardGalleryView extends ItemView {
 			'cover-wall': proActive ? 'Cover-wall' : proLabel('Cover-wall'),
 		};
 		for (const [id, btn] of this.layoutButtons) {
+			const active = this.state.layout === id;
 			btn.setText(layoutLabels[id]);
-			btn.toggleClass('is-active', this.state.layout === id);
+			btn.toggleClass('is-active', active);
+			btn.setAttribute('aria-pressed', active ? 'true' : 'false');
 		}
 
 		if (this.ratioSelect) {
@@ -714,7 +766,12 @@ export class BasesCardGalleryView extends ItemView {
 	private renderCardInto(parent: HTMLElement, card: GalleryCard): void {
 		const article = parent.createEl('article', {
 			cls: 'bcg-card',
-			attr: { 'data-path': card.path, tabindex: '0', role: 'button' },
+			attr: {
+				'data-path': card.path,
+				tabindex: '0',
+				role: 'button',
+				'aria-label': `Open note ${card.title}`,
+			},
 		});
 
 		const openNoteInTab = (): void => {
@@ -733,6 +790,34 @@ export class BasesCardGalleryView extends ItemView {
 			if (evt.key === 'Enter' || evt.key === ' ') {
 				evt.preventDefault();
 				openNoteInTab();
+				return;
+			}
+			if (
+				this.gridEl &&
+				(evt.key === 'ArrowRight' ||
+					evt.key === 'ArrowLeft' ||
+					evt.key === 'ArrowDown' ||
+					evt.key === 'ArrowUp' ||
+					evt.key === 'Home' ||
+					evt.key === 'End')
+			) {
+				const allCards = Array.from(this.gridEl.querySelectorAll<HTMLElement>('.bcg-card'));
+				const idx = allCards.indexOf(article);
+				if (idx < 0 || allCards.length === 0) return;
+				let nextIdx = idx;
+				if (evt.key === 'ArrowRight' || evt.key === 'ArrowDown') {
+					nextIdx = Math.min(allCards.length - 1, idx + 1);
+				} else if (evt.key === 'ArrowLeft' || evt.key === 'ArrowUp') {
+					nextIdx = Math.max(0, idx - 1);
+				} else if (evt.key === 'Home') {
+					nextIdx = 0;
+				} else if (evt.key === 'End') {
+					nextIdx = allCards.length - 1;
+				}
+				if (nextIdx !== idx) {
+					evt.preventDefault();
+					allCards[nextIdx]?.focus();
+				}
 			}
 		});
 

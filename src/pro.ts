@@ -29,7 +29,7 @@ export const SPONSORS: SponsorsConfig = {
 export const PRO_UI = {
 	proSummary:
 		'Pro adds Masonry and Compact Cover-Wall layouts, custom aspect-ratio and column-density controls, 1-click Set Cover Image with Undo, status and tag color-coded pill rules, and standalone offline HTML gallery export.',
-	priceText: 'Sponsor $9 a month, or $29 once. When you have paid $29 in total, Pro stays on.',
+	priceText: 'Sponsor $29 once for lifetime Pro, or $9/mo (cancel anytime).',
 };
 
 export const LAYOUT_PRO_LEAD = `Masonry and Compact Cover-Wall layouts are ${PRO_LABEL} features.`;

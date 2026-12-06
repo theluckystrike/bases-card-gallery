@@ -1,7 +1,15 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import {
+	PRO_MONTHLY_CHECKOUT_URL_V2,
+	PRO_SPONSOR_CHECKOUT_URL_V2,
+	TIER2_CUTOFF_MS,
+	monthlySponsorUrl,
+	sponsorUrl,
+} from '../src/license/github';
 import { missingGates, whatProModel } from '../src/license/github-obsidian';
+import { PRO_VALUE_HEADLINE } from '../src/license/pro-value-card';
 import { PRO_FEATURES } from '../src/pro-features';
 import { PLUGIN_ID, PRO_UI, SPONSORS, proGoUrl } from '../src/pro';
 
@@ -33,7 +41,7 @@ describe('Pro gates and /pro/go attribution', () => {
 		}
 	});
 
-	it('produces pitch model when Pro is inactive', () => {
+	it('produces pitch model when Pro is inactive with both lifetime and monthly checkout URLs', () => {
 		const model = whatProModel(
 			null,
 			{ pluginId: PLUGIN_ID, features: [...PRO_FEATURES], priceText: PRO_UI.priceText },
@@ -42,5 +50,17 @@ describe('Pro gates and /pro/go attribution', () => {
 		expect(model.state).toBe('pitch');
 		expect(model.lines.length).toBe(PRO_FEATURES.length);
 		expect(model.priceText).toBe(PRO_UI.priceText);
+		expect(model.sponsorUrl).toContain('tier_id=690565&frequency=one-time');
+		expect(model.monthlySponsorUrl).toContain('tier_id=690564&frequency=recurring');
+		expect(model.monthlySponsorText).toContain('cancel anytime');
+	});
+
+	it('keeps TIER2_CUTOFF_MS, dual checkout tiers, and 278+ NoteMods copy intact', () => {
+		expect(TIER2_CUTOFF_MS).toBe(Date.parse('2026-12-04T00:00:00Z'));
+		expect(PRO_SPONSOR_CHECKOUT_URL_V2).toContain('tier_id=690565&frequency=one-time');
+		expect(PRO_MONTHLY_CHECKOUT_URL_V2).toContain('tier_id=690564&frequency=recurring');
+		expect(sponsorUrl(SPONSORS)).toContain('tier_id=690565&frequency=one-time');
+		expect(monthlySponsorUrl(SPONSORS)).toContain('tier_id=690564&frequency=recurring');
+		expect(PRO_VALUE_HEADLINE).toContain('278+');
 	});
 });

@@ -186,6 +186,9 @@ export default class BasesCardGalleryPlugin extends Plugin {
 	onunload(): void {
 		this.unbindProChange?.();
 		this.unbindProChange = null;
+		this.lastCoverUndo = null;
+		this.pro = null;
+		this.hello = null;
 		resetPro();
 	}
 
@@ -340,7 +343,11 @@ export default class BasesCardGalleryPlugin extends Plugin {
 		if (folder) {
 			const existingFolder = this.app.vault.getAbstractFileByPath(folder);
 			if (!existingFolder) {
-				await this.app.vault.createFolder(folder);
+				try {
+					await this.app.vault.createFolder(folder);
+				} catch {
+					// Folder may already exist due to a concurrent export or case-insensitive FS
+				}
 			}
 		}
 
